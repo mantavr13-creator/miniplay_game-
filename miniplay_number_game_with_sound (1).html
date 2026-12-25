@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#4a00e0">
+<title>MiniPlay — Number Challenge</title>
+<style>
+:root{--purple:#4a00e0;--orange:#ff7e5f;--ink:#25213a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Arial,sans-serif;text-align:center;color:var(--ink);
+ background:linear-gradient(135deg,#ffecd2,#fcb69f);padding-bottom:30px}
+header{background:linear-gradient(120deg,#4a00e0,#8e2de2);color:#fff;padding:28px 16px}
+header h1{margin:0;font-size:clamp(26px,6vw,36px)}
+header p{margin:9px 0 0;opacity:.9}
+nav{background:var(--orange);padding:12px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer;
+ background:var(--purple);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.14);touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.14)}
+button.secondary{background:#fff;color:var(--purple)}
+button:disabled{opacity:.45;cursor:not-allowed}
+main{padding:24px 14px}
+.welcome,.game{max-width:480px;margin:0 auto;background:#fff;padding:25px 20px;border-radius:20px;
+ box-shadow:0 12px 32px rgba(64,30,80,.16)}
+.game{display:none;margin-top:18px}
+h2{margin:0 0 10px}
+.stats{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#f4efff;
+ padding:12px;border-radius:12px;font-weight:700;margin:18px 0}
+.stat{flex:1;min-width:100px}
+.range{font-size:17px;margin:18px 0 12px}
+input{width:130px;max-width:48%;padding:13px;border:2px solid #ddd;border-radius:10px;
+ font-size:20px;text-align:center;outline:none}
+input:focus{border-color:var(--purple)}
+.guess-row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.message{min-height:56px;margin:18px 0 8px;font-size:18px;font-weight:700}
+.progress{height:10px;background:#eee;border-radius:99px;overflow:hidden;margin:12px 0}
+.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#4a00e0,#ff7e5f);transition:width .25s}
+.small{font-size:13px;color:#6b6678}
+.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+#soundBtn{min-width:110px}
+footer{padding:12px;color:#51445b;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 Welcome to MiniPlay!</h1>
+  <p>A little website. A big number challenge.</p>
+</header>
+<nav>
+  <button onclick="startGame()">▶ Start Game</button>
+  <button class="secondary" id="soundBtn" onclick="toggleSound()">🔊 Sound: ON</button>
+</nav>
+<main>
+  <section class="welcome" id="welcome">
+    <h2>🧠 Smart Number Game</h2>
+    <p>Guess the secret number from <b>1 to 100</b>.</p>
+    <p>You get <b>10 tries</b> in each level. Clear all <b>30 levels</b> to win!</p>
+    <button onclick="startGame()">Let's Play!</button>
+    <p class="small">Sound effects play when you start, guess, win or make a mistake.</p>
+  </section>
+
+  <section class="game" id="gameScreen">
+    <h2>🔢 Number Challenge</h2>
+    <div class="stats">
+      <div class="stat">Level<br><span id="levelNumber">1</span> / 30</div>
+      <div class="stat">Tries left<br><span id="triesLeft">10</span></div>
+      <div class="stat">Score<br><span id="score">0</span></div>
+    </div>
+    <div class="progress"><span id="progressBar"></span></div>
+    <p class="range">Guess a number between <b>1 and 100</b>:</p>
+    <div class="guess-row">
+      <input type="number" id="guessInput" min="1" max="100" inputmode="numeric" placeholder="1–100">
+      <button onclick="checkGuess()">Guess</button>
+    </div>
+    <div class="message" id="message" aria-live="polite">Good luck! 🍀</div>
+    <div class="actions">
+      <button class="secondary" onclick="restartLevel()">↻ Restart Level</button>
+      <button class="secondary" onclick="startGame()">⟲ New Game</button>
+    </div>
+    <p class="small">Tip: Use the HIGHER or LOWER hint to find the number.</p>
+  </section>
+</main>
+<footer>Made for fun • MiniPlay Number Challenge</footer>
+
+<script>
+let level=1, tries=10, score=0, randomNumber=0, soundOn=true, finished=false;
+let audioContext=null;
+
+function playTone(freq, duration=.12, type='sine', volume=.055, delay=0){
+  if(!soundOn) return;
+  try{
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    if(!Ctx) return;
+    audioContext=audioContext||new Ctx();
+    if(audioContext.state==='suspended') audioContext.resume();
+    const osc=audioContext.createOscillator();
+    const gain=audioContext.createGain();
+    const start=audioContext.currentTime+delay;
+    osc.type=type; osc.frequency.setValueAtTime(freq,start);
+    gain.gain.setValueAtTime(volume,start);
+    gain.gain.exponentialRampToValueAtTime(.001,start+duration);
+    osc.connect(gain); gain.connect(audioContext.destination);
+    osc.start(start); osc.stop(start+duration);
+  }catch(e){}
+}
+function sound(kind){
+  if(kind==='start'){playTone(440,.12);playTone(660,.16,'sine',.05,.13)}
+  if(kind==='click') playTone(520,.07,'triangle',.04);
+  if(kind==='low'){playTone(210,.16,'sawtooth',.035)}
+  if(kind==='high'){playTone(340,.16,'triangle',.04)}
+  if(kind==='wrong'){playTone(180,.22,'square',.035)}
+  if(kind==='win'){[523,659,784,1047].forEach((n,i)=>playTone(n,.22,'sine',.055,i*.13))}
+  if(kind==='lose'){playTone(330,.18);playTone(220,.25,'sine',.04,.18)}
+}
+function toggleSound(){
+  soundOn=!soundOn;
+  document.getElementById('soundBtn').textContent=soundOn?'🔊 Sound: ON':'🔇 Sound: OFF';
+  if(soundOn) sound('click');
+}
+function newNumber(){randomNumber=Math.floor(Math.random()*100)+1}
+function updateStats(){
+  document.getElementById('levelNumber').textContent=level;
+  document.getElementById('triesLeft').textContent=tries;
+  document.getElementById('score').textContent=score;
+  document.getElementById('progressBar').style.width=((level-1)/30*100)+'%';
+}
+function startGame(){
+  level=1;tries=10;score=0;finished=false;newNumber();
+  document.getElementById('welcome').style.display='none';
+  document.getElementById('gameScreen').style.display='block';
+  document.getElementById('guessInput').disabled=false;
+  document.getElementById('message').textContent='Game started! Find the secret number. 🍀';
+  document.getElementById('guessInput').value='';
+  updateStats();sound('start');
+}
+function checkGuess(){
+  if(finished) return;
+  const input=document.getElementById('guessInput');
+  const guess=Number(input.value);
+  const message=document.getElementById('message');
+  if(!input.value.trim()||!Number.isInteger(guess)||guess<1||guess>100){
+    message.textContent='Please enter a whole number from 1 to 100.';
+    sound('wrong');return;
+  }
+  tries--;
+  if(guess===randomNumber){
+    score+=tries*10+50;
+    updateStats();sound('win');
+    if(level===30){
+      finished=true;input.disabled=true;
+      document.getElementById('progressBar').style.width='100%';
+      message.textContent='🏆 AMAZING! You completed all 30 levels! Final score: '+score;
+      return;
+    }
+    message.textContent='🎉 Correct! Great job. Moving to the next level…';
+    input.value='';
+    setTimeout(()=>{
+      level++;tries=10;newNumber();updateStats();
+      message.textContent='Level '+level+' started. Find the next number!';
+    },1100);
+  }else{
+    if(guess<randomNumber){message.textContent='⬆️ Too low! Try a HIGHER number.';sound('low')}
+    else{message.textContent='⬇️ Too high! Try a LOWER number.';sound('high')}
+    updateStats();
+    if(tries===0){
+      finished=true;input.disabled=true;sound('lose');
+      message.textContent='😅 Out of tries! The number was '+randomNumber+'. Tap New Game to play again.';
+    }
+  }
+  input.focus();
+}
+function restartLevel(){
+  if(!document.getElementById('gameScreen').style.display||document.getElementById('gameScreen').style.display==='none') return;
+  tries=10;finished=false;newNumber();
+  document.getElementById('guessInput').disabled=false;
+  document.getElementById('guessInput').value='';
+  document.getElementById('message').textContent='Level restarted. Good luck!';
+  updateStats();sound('click');
+}
+document.getElementById('guessInput').addEventListener('keydown',e=>{if(e.key==='Enter')checkGuess()});
+</script>
+</body>
+</html>
